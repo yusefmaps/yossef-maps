@@ -109,6 +109,7 @@ p.secsub{color:var(--tx2);margin-bottom:30px}
 .nitem:hover{border-color:#a855f799;transform:translateX(-4px)}
 .nitem::before{content:"";position:absolute;right:-25px;top:24px;width:12px;height:12px;border-radius:50%;background:var(--p1);box-shadow:0 0 12px var(--p1)}
 .nitem time{display:block;color:var(--cy);font-size:.78rem;font-weight:700;margin-bottom:6px}
+.ncat{display:inline-block;background:#22d3ee22;color:var(--cy);border:1px solid #22d3ee44;border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:800;margin-bottom:8px}
 .nitem h3{font-size:1.08rem;font-weight:800;margin-bottom:6px}
 .nitem p{color:var(--tx2);font-size:.92rem;line-height:1.85;white-space:pre-wrap}
 /* about */
@@ -303,6 +304,8 @@ const SEED={
   heroSub:"عوالم Roblox من صنع يوسف — سرقة، مغامرة، وشخصيات فضائية نادرة. ادخل العالم، العب مع أصحابك، ولا تفوّت أحداث السبت.",
   about:"يوسف (Yossef Sandiha) مبدع مابات Roblox. بيصمم عوالم مليانة أكشن وشخصيات فضائية نادرة، وبيهتم إن كل ماب يكون فيه تحدي ومتعة حقيقية. أشهر ماباته: «اسرق الشخصيات الفضائية» — وفيه أحداث وجوايز كل سبت.",
   eventText:"كل يوم سبت — الساعة 9 مساءً بتوقيت السعودية",
+  eventDay:6,eventTime:"21:00",
+  sections:{latest:true,maps:true,news:true,faq:true,about:true},
   links:{tiktok:"",roblox:"",discord:"",youtube:""}},
  maps:[{id:"m1",name:"اسرق الشخصيات الفضائية",type:"مغامرة",status:"متاح الآن",featured:true,
    desc:"ادخل قاعدة الفضائيين، اسرق أندر الشخصيات الفضائية، واحمِ غنائمك من باقي اللاعبين! شخصيات أسطورية، ترقيات، ومفاجآت في كل حدث.",
@@ -338,6 +341,7 @@ const PAGES=["home","maps","news","about","admin"];
 function route(){
  let p=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0]||"home";
  if(!PAGES.includes(p))p="home";
+ if(DB&&["maps","news","about"].includes(p)&&((DB.settings.sections||{})[p]===false))p="home";
  PAGES.forEach(n=>$("#pg-"+n).classList.toggle("active",n===p));
  $$("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===p));
  scrollTo({top:0,behavior:"instant"});
@@ -354,10 +358,12 @@ async function loadData(){
   const d=await r.json();
   DB=Object.assign({},SEED,d);
   DB.settings=Object.assign({},SEED.settings,d.settings||{});
+  DB.settings.sections=Object.assign({},SEED.settings.sections,(d.settings||{}).sections||{});
   DB.settings.links=Object.assign({},SEED.settings.links,(d.settings||{}).links||{});
   DB.maps=Array.isArray(d.maps)?d.maps:SEED.maps;
   DB.news=Array.isArray(d.news)?d.news:SEED.news;
  }catch(e){DB=JSON.parse(JSON.stringify(SEED))}
+ cdT=nextEvent();
  renderAll();
 }
 
@@ -383,18 +389,19 @@ function renderHome(){
  $("#cdNote").textContent="حدث ماب «اسرق الشخصيات الفضائية» — "+(s.eventText||"");
  $("#stMaps").textContent=DB.maps.length;$("#stNews").textContent=DB.news.length;
  $("#stOwner").textContent=s.owner;
- const f=DB.maps.find(m=>m.featured)||DB.maps[0];
+ const f=DB.maps.find(m=>m.featured&&!m.draft)||DB.maps.find(m=>!m.draft);
  $("#featBox").innerHTML=f?mapCard(f,true):`<div class="empty"><b>قريبًا 🛸</b>أول ماب في الطريق — تابعنا.</div>`;
 }
 function renderMaps(){
- $("#mapsGrid").innerHTML=DB.maps.length?DB.maps.map(m=>mapCard(m,false)).join(""):`<div class="empty" style="grid-column:1/-1"><b>لا توجد مابات بعد</b>أول ماب قريب — خلك قريب.</div>`;
+ const vis=DB.maps.filter(m=>!m.draft);
+ $("#mapsGrid").innerHTML=vis.length?vis.map(m=>mapCard(m,false)).join(""):`<div class="empty" style="grid-column:1/-1"><b>لا توجد مابات بعد</b>أول ماب قريب — خلك قريب.</div>`;
  bindSpot();
 }
 function renderNews(){
- const list=[...DB.news].sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const list=DB.news.filter(n=>!n.draft).sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||((b.ts||0)-(a.ts||0)));
  $("#newsList").innerHTML=list.length?list.map(n=>{
   let d="";try{d=new Date(n.date||n.ts).toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}catch(e){d=esc(n.date||"")}
-  return `<div class="nitem rv"><time>${d}</time><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></div>`}).join("")
+  return `<div class="nitem rv"><time>${d}${n.pinned?" 📌":""}</time><h3>${esc(n.title)}</h3>${n.cat?`<span class="ncat">${esc(n.cat)}</span>`:""}<p>${esc(n.text)}</p></div>`}).join("")
   :`<div class="empty"><b>لا أخبار بعد</b>أول خبر قريب.</div>`;
 }
 function linkBtn(href,label,ic){return href?`<a class="soc" href="${esc(href)}" target="_blank" rel="noopener">${ic} ${label}</a>`:""}
@@ -405,10 +412,15 @@ function renderAbout(){
  $("#aboutLinks").innerHTML=h||`<span class="badge">الروابط قريبًا</span>`;
  $("#footLinks").innerHTML=h||"";
 }
-function renderAll(){renderHome();renderMaps();renderNews();renderAbout();revealScan()}
+function renderNav(){const sc=(DB&&DB.settings&&DB.settings.sections)||{};$$("#nav a").forEach(a=>{const k=a.dataset.p;if(["maps","news","about"].includes(k))a.style.display=sc[k]===false?"none":""})}
+function renderAll(){renderNav();renderHome();renderMaps();renderNews();renderAbout();revealScan()}
 
 /* ================== COUNTDOWN (السبت 9م بتوقيت السعودية) ================== */
 function nextEvent(){
+ const s=(DB&&DB.settings)||{};
+ const evDay=Number.isInteger(s.eventDay)?s.eventDay:6;
+ const evT=/^\d{2}:\d{2}$/.test(s.eventTime||"")?s.eventTime:"21:00";
+ const evH=+evT.slice(0,2),evM=+evT.slice(3);
  const now=new Date();
  const ry=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
  const parts=Object.fromEntries(ry.formatToParts(now).map(p=>[p.type,p.value]));
@@ -417,8 +429,8 @@ function nextEvent(){
  for(let i=0;i<8;i++){
   const cand=new Date(base.getTime()+i*86400000);
   const wd=(dow+i)%7;
-  const target=Date.UTC(cand.getUTCFullYear(),cand.getUTCMonth(),cand.getUTCDate(),21,0,0);
-  if(wd===6&&target>base.getTime()) return Date.now()+(target-base.getTime());
+  const target=Date.UTC(cand.getUTCFullYear(),cand.getUTCMonth(),cand.getUTCDate(),evH,evM,0);
+  if(wd===evDay&&target>base.getTime()) return Date.now()+(target-base.getTime());
  }
  return Date.now()+7*86400000;
 }
@@ -465,9 +477,11 @@ async function resyncData(){
   const d=JSON.parse(b64d(f.content));
   DB=Object.assign({},SEED,d);
   DB.settings=Object.assign({},SEED.settings,d.settings||{});
+  DB.settings.sections=Object.assign({},SEED.settings.sections,(d.settings||{}).sections||{});
   DB.settings.links=Object.assign({},SEED.settings.links,(d.settings||{}).links||{});
   DB.maps=Array.isArray(d.maps)?d.maps:SEED.maps;
   DB.news=Array.isArray(d.news)?d.news:SEED.news;
+  cdT=nextEvent();
   renderAll();
  }catch(e){}
 }
@@ -544,15 +558,24 @@ function renderAdmin(){
 
 function tabMaps(){
  const b=$("#tabBody");
- b.innerHTML=`<div id="mapRows">`+DB.maps.map(m=>`
+ b.innerHTML=`<div id="mapRows">`+DB.maps.map((m,i)=>`
   <div class="arow">
    ${m.image?`<img src="${esc(m.image)}" alt="">`:""}
-   <div class="inf"><b>${esc(m.name)}${m.featured?" ⭐":""}</b><span>${esc(m.type)} · ${esc(m.status)}</span></div>
+   <div class="inf"><b>${esc(m.name)}${m.featured?" ⭐":""}${m.draft?" 📝":""}</b><span>${esc(m.type)} · ${esc(m.status)}</span></div>
+   <button class="mini" data-u="${m.id}" ${i===0?"disabled":""}>↑</button>
+   <button class="mini" data-w="${m.id}" ${i===DB.maps.length-1?"disabled":""}>↓</button>
+   <button class="mini" data-h="${m.id}">${m.draft?"إظهار":"إخفاء"}</button>
    <button class="mini" data-e="${m.id}">تعديل</button>
    <button class="mini danger" data-d="${m.id}">حذف</button>
   </div>`).join("")+`</div>
   <div class="aform" id="mapForm"></div>`;
  b.querySelectorAll("[data-e]").forEach(x=>x.onclick=()=>{adm.editMap=x.dataset.e;adm.pendingImg=null;tabMaps()});
+ const mv=async(id,dir)=>{const i=DB.maps.findIndex(m=>m.id===id);const j=i+dir;if(i<0||j<0||j>=DB.maps.length)return;[DB.maps[i],DB.maps[j]]=[DB.maps[j],DB.maps[i]];
+  try{await saveData("إعادة ترتيب المابات");T("تم الترتيب ✓");renderAll();tabMaps()}catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"تعذّر الحفظ: "+e.message);await resyncData();tabMaps()}};
+ b.querySelectorAll("[data-u]").forEach(x=>x.onclick=()=>mv(x.dataset.u,-1));
+ b.querySelectorAll("[data-w]").forEach(x=>x.onclick=()=>mv(x.dataset.w,1));
+ b.querySelectorAll("[data-h]").forEach(x=>x.onclick=async()=>{const m=DB.maps.find(mm=>mm.id===x.dataset.h);if(!m)return;m.draft=!m.draft;
+  try{await saveData(m.draft?"إخفاء ماب":"إظهار ماب");T(m.draft?"تم الإخفاء ✓":"تم الإظهار ✓");renderAll();tabMaps()}catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"تعذّر الحفظ: "+e.message);await resyncData();tabMaps()}});
  b.querySelectorAll("[data-d]").forEach(x=>x.onclick=async()=>{
   if(!confirm("حذف الماب نهائيًا؟"))return;
   DB.maps=DB.maps.filter(m=>m.id!==x.dataset.d);
@@ -573,7 +596,10 @@ function tabMaps(){
   <div class="field"><label>موعد الأحداث (اختياري)</label><input id="mfE" value="${m?esc(m.events||""):""}" placeholder="كل يوم سبت — 9 مساءً بتوقيت السعودية"></div>
   <div class="field"><label>صورة الماب</label><input type="file" id="mfI" accept="image/*">
    <div class="imgprev" id="mfP">${m&&m.image?`<img src="${esc(m.image)}">`:""}</div></div>
-  <label class="chk" style="margin:10px 0"><input type="checkbox" id="mfF" ${m&&m.featured?"checked":""}> ماب مميز (يظهر في الرئيسية)</label>
+  <div style="display:flex;gap:18px;margin:10px 0;flex-wrap:wrap">
+   <label class="chk"><input type="checkbox" id="mfF" ${m&&m.featured?"checked":""}> ماب مميز (يظهر في الرئيسية)</label>
+   <label class="chk"><input type="checkbox" id="mfR" ${m&&m.draft?"checked":""}> 📝 مسودة (مخفي عن الزوار)</label>
+  </div>
   <div style="display:flex;gap:10px;margin-top:8px">
    <button class="btn" id="mfSave">${m?"حفظ التعديلات":"إضافة الماب"}</button>
    ${m?`<button class="btn ghost" id="mfCancel">إلغاء</button>`:""}
@@ -592,8 +618,8 @@ function tabMaps(){
     imgPath=await uploadImage(adm.pendingImg,name);
     if(m&&m.image&&m.image.startsWith("img/")&&m.image!==imgPath)ghDelete(m.image,"حذف صورة قديمة").catch(()=>{});
    }
-   if(m){Object.assign(m,{name,type:$("#mfT").value,status:$("#mfS").value,desc:$("#mfD").value.trim(),link:$("#mfL").value.trim(),events:$("#mfE").value.trim(),image:imgPath,featured:$("#mfF").checked})}
-   else{DB.maps.push({id:uid("m"),name,type:$("#mfT").value,status:$("#mfS").value,desc:$("#mfD").value.trim(),link:$("#mfL").value.trim(),events:$("#mfE").value.trim(),image:imgPath,featured:$("#mfF").checked,ts:Date.now()})}
+   if(m){Object.assign(m,{name,type:$("#mfT").value,status:$("#mfS").value,desc:$("#mfD").value.trim(),link:$("#mfL").value.trim(),events:$("#mfE").value.trim(),image:imgPath,featured:$("#mfF").checked,draft:$("#mfR").checked})}
+   else{DB.maps.push({id:uid("m"),name,type:$("#mfT").value,status:$("#mfS").value,desc:$("#mfD").value.trim(),link:$("#mfL").value.trim(),events:$("#mfE").value.trim(),image:imgPath,featured:$("#mfF").checked,draft:$("#mfR").checked,ts:Date.now()})}
    if($("#mfF").checked){const id=m?m.id:DB.maps[DB.maps.length-1].id;DB.maps.forEach(x=>x.featured=x.id===id)}
    await saveData(m?"تعديل ماب":"إضافة ماب");
    adm.editMap=null;adm.pendingImg=null;T("تم الحفظ ✓ (يظهر على الموقع خلال دقيقة)");renderAll();tabMaps();
@@ -607,7 +633,7 @@ function tabNews(){
  const list=[...DB.news].sort((a,c)=>(c.ts||0)-(a.ts||0));
  b.innerHTML=`<div id="newsRows">`+list.map(n=>`
   <div class="arow">
-   <div class="inf"><b>${esc(n.title)}</b><span>${esc(n.date||"")}</span></div>
+   <div class="inf"><b>${n.pinned?"📌 ":""}${n.draft?"📝 ":""}${esc(n.title)}</b><span>${esc(n.date||"")}${n.cat?" · "+esc(n.cat):""}</span></div>
    <button class="mini" data-e="${n.id}">تعديل</button>
    <button class="mini danger" data-d="${n.id}">حذف</button>
   </div>`).join("")+`</div>
@@ -626,6 +652,13 @@ function tabNews(){
    <div class="field"><label>عنوان الخبر *</label><input id="nfT" value="${n?esc(n.title):""}"></div>
    <div class="field"><label>التاريخ</label><input id="nfD" type="date" value="${n?esc(n.date||today):today}"></div>
   </div>
+  <div class="row2">
+   <div class="field"><label>التصنيف</label><select id="nfC">${["عام","تحديثات","أحداث","جوائز"].map(c=>`<option ${n&&n.cat===c?"selected":""}>${c}</option>`).join("")}</select></div>
+   <div class="field" style="display:flex;gap:16px;align-items:end;padding-bottom:8px">
+    <label class="chk"><input type="checkbox" id="nfP" ${n&&n.pinned?"checked":""}> 📌 مثبّت</label>
+    <label class="chk"><input type="checkbox" id="nfR" ${n&&n.draft?"checked":""}> 📝 مسودة</label>
+   </div>
+  </div>
   <div class="field"><label>نص الخبر</label><textarea id="nfX">${n?esc(n.text):""}</textarea></div>
   <div style="display:flex;gap:10px;margin-top:8px">
    <button class="btn" id="nfSave">${n?"حفظ التعديلات":"نشر الخبر"}</button>
@@ -636,8 +669,9 @@ function tabNews(){
   const t=$("#nfT").value.trim();if(!t)return T("اكتب عنوان الخبر");
   const btn=$("#nfSave");btn.disabled=true;btn.textContent="جارٍ الحفظ...";
   try{
-   if(n){Object.assign(n,{title:t,date:$("#nfD").value,text:$("#nfX").value.trim()})}
-   else{DB.news.push({id:uid("n"),title:t,date:$("#nfD").value,text:$("#nfX").value.trim(),ts:Date.now()})}
+   const nx={title:t,date:$("#nfD").value,text:$("#nfX").value.trim(),cat:$("#nfC").value,pinned:$("#nfP").checked,draft:$("#nfR").checked};
+   if(n){Object.assign(n,nx)}
+   else{DB.news.push(Object.assign({id:uid("n"),ts:Date.now()},nx))}
    await saveData(n?"تعديل خبر":"إضافة خبر");
    adm.editNews=null;T("تم النشر ✓ (يظهر خلال دقيقة)");renderAll();tabNews();
   }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData();tabNews()}
@@ -656,6 +690,13 @@ function tabSettings(){
   <div class="field"><label>نص «عن يوسف»</label><textarea id="sfA" style="min-height:120px">${esc(s.about)}</textarea></div>
   <div class="field"><label>نص موعد الحدث</label><input id="sfE" value="${esc(s.eventText)}"></div>
   <div class="row2">
+   <div class="field"><label>يوم الحدث الأسبوعي</label><select id="sfDay">${["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map((d,i)=>`<option value="${i}" ${i===(s.eventDay??6)?"selected":""}>${d}</option>`).join("")}</select></div>
+   <div class="field"><label>ساعة الحدث (بتوقيت السعودية)</label><input id="sfTime" type="time" value="${esc(s.eventTime||"21:00")}" dir="ltr"></div>
+  </div>
+  <div class="field"><label>أقسام الموقع الظاهرة</label><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">
+   ${[["maps","المابات"],["news","الأخبار"],["about","عن يوسف"]].map(([k,l])=>`<label class="chk"><input type="checkbox" class="sfSec" data-k="${k}" ${(s.sections||{})[k]!==false?"checked":""}> ${l}</label>`).join("")}
+  </div></div>
+  <div class="row2">
    <div class="field"><label>رابط تيك توك</label><input id="sfTk" dir="ltr" value="${esc(s.links.tiktok)}"></div>
    <div class="field"><label>رابط روبلوكس</label><input id="sfRb" dir="ltr" value="${esc(s.links.roblox)}"></div>
   </div>
@@ -663,16 +704,45 @@ function tabSettings(){
    <div class="field"><label>رابط ديسكورد</label><input id="sfDc" dir="ltr" value="${esc(s.links.discord)}"></div>
    <div class="field"><label>رابط يوتيوب</label><input id="sfYt" dir="ltr" value="${esc(s.links.youtube)}"></div>
   </div>
-  <button class="btn" id="sfSave">حفظ الإعدادات</button></div>`;
+  <button class="btn" id="sfSave">حفظ الإعدادات</button></div>
+  <div class="aform"><h3>النسخ الاحتياطي</h3>
+   <p class="secsub" style="margin-bottom:12px">نزّل نسخة من كل بيانات الموقع، أو استرجع نسخة سابقة.</p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn ghost" id="bkExp">⬇ تنزيل نسخة احتياطية</button>
+    <label class="btn ghost" style="cursor:pointer">⬆ استرجاع نسخة<input type="file" id="bkImp" accept="application/json" style="display:none"></label>
+   </div></div>`;
  $("#sfSave").onclick=async()=>{
   const btn=$("#sfSave");btn.disabled=true;btn.textContent="جارٍ الحفظ...";
   try{
-   Object.assign(DB.settings,{heroTitle:$("#sfT").value.trim()||s.heroTitle,owner:$("#sfO").value.trim()||s.owner,heroSub:$("#sfS").value.trim(),about:$("#sfA").value.trim(),eventText:$("#sfE").value.trim()});
+   Object.assign(DB.settings,{heroTitle:$("#sfT").value.trim()||s.heroTitle,owner:$("#sfO").value.trim()||s.owner,heroSub:$("#sfS").value.trim(),about:$("#sfA").value.trim(),eventText:$("#sfE").value.trim(),eventDay:+$("#sfDay").value,eventTime:$("#sfTime").value||"21:00"});
+   $$(".sfSec").forEach(c=>{DB.settings.sections[c.dataset.k]=c.checked});
+   cdT=nextEvent();
    Object.assign(DB.settings.links,{tiktok:$("#sfTk").value.trim(),roblox:$("#sfRb").value.trim(),discord:$("#sfDc").value.trim(),youtube:$("#sfYt").value.trim()});
    await saveData("تحديث الإعدادات");
    T("تم الحفظ ✓ (يظهر خلال دقيقة)");renderAll();
   }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData()}
   btn.disabled=false;btn.textContent="حفظ الإعدادات";
+ };
+ $("#bkExp").onclick=()=>{
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="yossef-maps-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);T("تم تنزيل النسخة ✓");
+ };
+ $("#bkImp").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+   const d=JSON.parse(await f.text());
+   if(!d||typeof d!=="object"||!Array.isArray(d.maps)||!Array.isArray(d.news)||!d.settings)throw new Error("bad-shape");
+   if(!confirm("استرجاع النسخة هيستبدل كل المحتوى الحالي. متأكد؟"))return;
+   DB=Object.assign({},SEED,d);
+   DB.settings=Object.assign({},SEED.settings,d.settings||{});
+   DB.settings.sections=Object.assign({},SEED.settings.sections,(d.settings||{}).sections||{});
+   DB.settings.links=Object.assign({},SEED.settings.links,(d.settings||{}).links||{});
+   await saveData("استرجاع نسخة احتياطية");
+   cdT=nextEvent();T("تم الاسترجاع ✓");renderAll();tabSettings();
+  }catch(err){T(err.message==="bad-shape"?"الملف مش نسخة صالحة من الموقع":err.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"تعذّر الاسترجاع: "+err.message)}
+  e.target.value="";
  };
 }
 
