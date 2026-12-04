@@ -458,6 +458,19 @@ async function saveData(msg){
  if(!GH_TOKEN)throw new Error("no-token");
  await ghWrite(DATA_PATH,b64e(JSON.stringify(DB,null,2)),msg||"تحديث المحتوى");
 }
+async function resyncData(){
+ if(!GH_TOKEN)return;
+ try{
+  const f=await ghReq("GET",DATA_PATH);
+  const d=JSON.parse(b64d(f.content));
+  DB=Object.assign({},SEED,d);
+  DB.settings=Object.assign({},SEED.settings,d.settings||{});
+  DB.settings.links=Object.assign({},SEED.settings.links,(d.settings||{}).links||{});
+  DB.maps=Array.isArray(d.maps)?d.maps:SEED.maps;
+  DB.news=Array.isArray(d.news)?d.news:SEED.news;
+  renderAll();
+ }catch(e){}
+}
 
 /* ================== ADMIN ================== */
 const adm={tab:"maps",editMap:null,editNews:null,pendingImg:null,pass:null};
@@ -476,7 +489,7 @@ async function tryLogin(){
  const h=await sha256(ADMIN_SALT+":"+u+":"+p);
  if(h===ADMIN_HASH){
   lkSet({n:0,until:0});sSet();adm.pass=p;
-  if(ENC_TOKEN){try{GH_TOKEN=await decToken(p)}catch(e){GH_TOKEN=null}}
+  if(ENC_TOKEN){try{GH_TOKEN=await decToken(p);if(GH_TOKEN)sessionStorage.setItem("ym_t",GH_TOKEN)}catch(e){GH_TOKEN=null}}
   T("تم تسجيل الدخول ✓");renderAdmin();
  }else{
   lk.n++;if(lk.n>=LOCK_AFTER){lk.until=Date.now()+LOCK_SEC*1000;lk.n=0}
@@ -491,7 +504,7 @@ async function decToken(pass){
  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(atob(ENC_TOKEN.iv),c=>c.charCodeAt(0))},key,Uint8Array.from(atob(ENC_TOKEN.ct),c=>c.charCodeAt(0)));
  return new TextDecoder().decode(pt);
 }
-function signOut(){sClear();GH_TOKEN=null;adm.pass=null;T("تم تسجيل الخروج");renderAdmin()}
+function signOut(){sClear();sessionStorage.removeItem("ym_t");GH_TOKEN=null;adm.pass=null;T("تم تسجيل الخروج");renderAdmin()}
 
 function renderAdmin(){
  const root=$("#adminRoot");
@@ -509,13 +522,15 @@ function renderAdmin(){
   $("#liU").addEventListener("keydown",e=>{if(e.key==="Enter")tryLogin()});
   return;
  }
- const linked=GH_OWNER!=="PENDING"&&GH_TOKEN;
+ if(!GH_TOKEN){try{GH_TOKEN=sessionStorage.getItem("ym_t")||null}catch(e){}}
+ if(!DB){root.innerHTML=`<div class="login"><div class="glass"><h2 class="sec" style="font-size:1.4rem">لوحة <em>التحكم</em></h2><p class="secsub">جارٍ تحميل البيانات...</p></div></div>`;return}
+ const linked=!!GH_TOKEN;
  root.innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px">
    <h2 class="sec" style="font-size:1.5rem;margin:0">لوحة <em>التحكم</em></h2>
    <button class="mini danger" id="btnOut">تسجيل الخروج</button>
   </div>
-  ${linked?"":`<div class="warn">⚠️ ${GH_OWNER==="PENDING"?"جارٍ ربط الموقع بحساب جيت هاب الجديد — الحفظ متاح فور اكتمال الربط.":"تعذّر فتح قفل الحفظ — سجّل الخروج وادخل من جديد."}</div>`}
+  ${linked?"":`<div class="warn">⚠️ الحفظ غير مفعّل في هذه الجلسة — سجّل الخروج وادخل من جديد وسيعمل الحفظ فورًا.</div>`}
   <div class="tabs">
    <button data-t="maps" class="${adm.tab==="maps"?"on":""}">🗺️ المابات</button>
    <button data-t="news" class="${adm.tab==="news"?"on":""}">📰 الأخبار</button>
@@ -541,7 +556,7 @@ function tabMaps(){
  b.querySelectorAll("[data-d]").forEach(x=>x.onclick=async()=>{
   if(!confirm("حذف الماب نهائيًا؟"))return;
   DB.maps=DB.maps.filter(m=>m.id!==x.dataset.d);
-  try{await saveData("حذف ماب");T("تم الحذف ✓");renderAll();tabMaps()}catch(e){T("تعذّر الحفظ: لا يوجد ربط بعد")}
+  try{await saveData("حذف ماب");T("تم الحذف ✓");renderAll();tabMaps()}catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"تعذّر الحفظ: "+e.message);await resyncData();tabMaps()}
  });
  const m=adm.editMap?DB.maps.find(x=>x.id===adm.editMap):null;
  $("#mapForm").innerHTML=`
@@ -582,7 +597,7 @@ function tabMaps(){
    if($("#mfF").checked){const id=m?m.id:DB.maps[DB.maps.length-1].id;DB.maps.forEach(x=>x.featured=x.id===id)}
    await saveData(m?"تعديل ماب":"إضافة ماب");
    adm.editMap=null;adm.pendingImg=null;T("تم الحفظ ✓ (يظهر على الموقع خلال دقيقة)");renderAll();tabMaps();
-  }catch(e){T(e.message==="no-token"?"الحفظ يحتاج اكتمال ربط جيت هاب":"خطأ في الحفظ: "+e.message)}
+  }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData();tabMaps()}
   btn.disabled=false;btn.textContent=m?"حفظ التعديلات":"إضافة الماب";
  };
 }
@@ -601,7 +616,7 @@ function tabNews(){
  b.querySelectorAll("[data-d]").forEach(x=>x.onclick=async()=>{
   if(!confirm("حذف الخبر نهائيًا؟"))return;
   DB.news=DB.news.filter(n=>n.id!==x.dataset.d);
-  try{await saveData("حذف خبر");T("تم الحذف ✓");renderAll();tabNews()}catch(e){T("تعذّر الحفظ: لا يوجد ربط بعد")}
+  try{await saveData("حذف خبر");T("تم الحذف ✓");renderAll();tabNews()}catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"تعذّر الحفظ: "+e.message);await resyncData();tabNews()}
  });
  const n=adm.editNews?DB.news.find(x=>x.id===adm.editNews):null;
  const today=new Date().toISOString().slice(0,10);
@@ -625,7 +640,7 @@ function tabNews(){
    else{DB.news.push({id:uid("n"),title:t,date:$("#nfD").value,text:$("#nfX").value.trim(),ts:Date.now()})}
    await saveData(n?"تعديل خبر":"إضافة خبر");
    adm.editNews=null;T("تم النشر ✓ (يظهر خلال دقيقة)");renderAll();tabNews();
-  }catch(e){T(e.message==="no-token"?"الحفظ يحتاج اكتمال ربط جيت هاب":"خطأ في الحفظ: "+e.message)}
+  }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData();tabNews()}
   btn.disabled=false;btn.textContent=n?"حفظ التعديلات":"نشر الخبر";
  };
 }
@@ -656,7 +671,7 @@ function tabSettings(){
    Object.assign(DB.settings.links,{tiktok:$("#sfTk").value.trim(),roblox:$("#sfRb").value.trim(),discord:$("#sfDc").value.trim(),youtube:$("#sfYt").value.trim()});
    await saveData("تحديث الإعدادات");
    T("تم الحفظ ✓ (يظهر خلال دقيقة)");renderAll();
-  }catch(e){T(e.message==="no-token"?"الحفظ يحتاج اكتمال ربط جيت هاب":"خطأ في الحفظ: "+e.message)}
+  }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData()}
   btn.disabled=false;btn.textContent="حفظ الإعدادات";
  };
 }
@@ -685,7 +700,7 @@ async function uploadImage(pi,name){
 
 /* ================== INIT ================== */
 $("#yr").textContent=new Date().getFullYear();
-route();loadData();bindSpot();
+route();loadData().then(()=>{const p=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0]||"home";if(p==="admin")renderAdmin()});bindSpot();
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script>
 </body>
