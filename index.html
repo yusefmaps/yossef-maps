@@ -42,7 +42,9 @@ nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 nav a{color:var(--tx2);text-decoration:none;font-weight:700;font-size:.92rem;padding:8px 14px;border-radius:12px;transition:.25s}
 nav a:hover{color:#fff;background:#a855f722}
 nav a.on{color:#fff;background:linear-gradient(135deg,var(--p2),var(--p1));box-shadow:0 4px 18px #7c3aed66}
-nav a.adm{opacity:.55;font-size:.85rem}
+nav a.adm{font-size:.88rem;color:var(--gold);border:1.5px solid #fbbf2466;background:#fbbf2412;display:inline-flex;align-items:center;gap:6px}
+nav a.adm:hover{color:#fff;background:#fbbf2426;border-color:#fbbf24aa}
+nav a.adm.on{color:#1a1206;background:linear-gradient(135deg,#fbbf24,#f59e0b);box-shadow:0 4px 18px #fbbf2455;border-color:transparent}
 main{position:relative;z-index:2}
 .page{display:none;padding-top:86px;min-height:100svh}
 .page.active{display:block;animation:fadeUp .5s ease both}
@@ -191,7 +193,7 @@ footer a:hover{color:var(--cy)}
       <a href="#/maps" data-p="maps">المابات</a>
       <a href="#/news" data-p="news">الأخبار</a>
       <a href="#/about" data-p="about">عن يوسف</a>
-      <a href="#/admin" data-p="admin" class="adm">⚙</a>
+      <a href="#/admin" data-p="admin" class="adm">⚙ الأدمن</a>
     </nav>
   </div>
 </header>
