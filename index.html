@@ -200,7 +200,7 @@ footer a:hover{color:var(--cy)}
   <!-- HOME -->
   <section class="page" id="pg-home">
     <div class="hero">
-      <video autoplay muted loop playsinline poster="img/hero-poster.jpg" id="heroVid"><source src="hero.mp4" type="video/mp4"></video>
+      <video autoplay muted loop playsinline poster="hero-poster.jpg" id="heroVid"><source src="hero.mp4" type="video/mp4"></video>
       <div class="shade"></div>
       <div class="wrap inner">
         <span class="badge"><span class="dot"></span> <span id="hEventBadge">أحداث أسبوعية كل سبت</span></span>
@@ -258,7 +258,7 @@ footer a:hover{color:var(--cy)}
       <h2 class="sec">عن <em>يوسف</em></h2>
       <p class="secsub">المبدع اللي وراء العوالم دي.</p>
       <div class="about">
-        <div class="avi rv"><img src="img/map1.jpg" alt="Yossef Sandiha map art" id="aboutImg"></div>
+        <div class="avi rv"><img src="map1.jpg" alt="Yossef Sandiha map art" id="aboutImg"></div>
         <div class="glass rv">
           <p id="aboutTxt"></p>
           <div class="socials" id="aboutLinks"></div>
@@ -285,14 +285,14 @@ footer a:hover{color:var(--cy)}
 <script>
 "use strict";
 /* ================== CONFIG ================== */
-const GH_OWNER="PENDING";            // يُملأ بعد إنشاء حساب جيت هاب
+const GH_OWNER="yusefmaps";            // يُملأ بعد إنشاء حساب جيت هاب
 const GH_REPO="yossef-maps";
 const DATA_PATH="data.json";
 /* إعدادات دخول الأدمن: تجزئة فقط — لا توجد كلمة سر كنص داخل الكود */
 const ADMIN_SALT="2e5e5f03932aba83cb3a73bb05b93a78";
 const ADMIN_HASH="6ee18fc26a7d105212b4f2d91db0cfe1bab5647682e60dbd30572d56c4e166d6";
 /* مفتاح الكتابة في جيت هاب محفوظ مشفّرًا بكلمة سر الأدمن — يُملأ بعد إنشاء الحساب */
-const ENC_TOKEN=null;
+const ENC_TOKEN={"salt":"5H5LVAa+aJhljk/AwxVB9w==","iv":"SEnUODRqfGA7S/h3","ct":"j2yIn5dJuKEUlk5DfShfysVJCMl6/YLck07BCymQ1cWu4Ua0F3fNBsEfIN7PjejjvKbGmSNBrv1xs8l8mWHOc0ou/89WqXywQ2J6Ozijr6Am2t0P2UiB2RCmA9iWHR3ozmKodrb+Sl14dqdBfQ=="};
 const SESSION_IDLE_MIN=30, LOCK_AFTER=5, LOCK_SEC=90;
 
 const SEED={
@@ -304,7 +304,7 @@ const SEED={
   links:{tiktok:"",roblox:"",discord:"",youtube:""}},
  maps:[{id:"m1",name:"اسرق الشخصيات الفضائية",type:"مغامرة",status:"متاح الآن",featured:true,
    desc:"ادخل قاعدة الفضائيين، اسرق أندر الشخصيات الفضائية، واحمِ غنائمك من باقي اللاعبين! شخصيات أسطورية، ترقيات، ومفاجآت في كل حدث.",
-   image:"img/map1.jpg",link:"",events:"كل يوم سبت — 9 مساءً بتوقيت السعودية",ts:1733350000000}],
+   image:"map1.jpg",link:"",events:"كل يوم سبت — 9 مساءً بتوقيت السعودية",ts:1733350000000}],
  news:[{id:"n1",title:"انطلاق الموقع الرسمي لمابات يوسف 🎉",
    text:"أهلاً بيكم في الموقع الرسمي! من هنا هتعرفوا كل جديد عن المابات: تحديثات، أحداث، وجوايز. ولا تنسوا: حدث ماب «اسرق الشخصيات الفضائية» كل يوم سبت الساعة 9 مساءً بتوقيت السعودية.",
    date:"2026-12-04",ts:1733350000000}]
@@ -316,7 +316,7 @@ let DB=null;
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let tmr;function T(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tmr);tmr=setTimeout(()=>t.classList.remove("show"),2600)}
 function b64e(str){const b=new TextEncoder().encode(str);let s="";for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
-function b64d(b){const bin=atob(b.replace(/\s/g,""));const a=new Uint8Array(bin.length);for(let i=0;i<bin.length)a[i]=bin.charCodeAt(i);return new TextDecoder().decode(a)}
+function b64d(b){const bin=atob(b.replace(/\s/g,""));const a=new Uint8Array(bin.length);const n=bin.length;for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);return new TextDecoder().decode(a)}
 async function sha256(txt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function uid(p){return p+Date.now().toString(36)+Math.floor(Math.random()*999)}
 

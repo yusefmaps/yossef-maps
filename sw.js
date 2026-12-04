@@ -1,6 +1,6 @@
 /* مابات يوسف — service worker: network-first, auto-update */
 const CACHE = "yossef-maps-v1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "img/hero-poster.jpg"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "hero-poster.jpg"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
