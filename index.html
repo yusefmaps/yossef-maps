@@ -441,9 +441,10 @@ function renderMapDetail(id){
  if(!m){el.innerHTML=`<div class="empty"><b>الماب مش موجود</b><a class="btn" href="#/maps">← كل المابات</a></div>`;return}
  const url=location.origin+location.pathname+"#/map/"+encodeURIComponent(m.id);
  document.title=m.name+" — "+(DB.settings.brand||"");
- el.innerHTML=`<div class="det"><a href="#/maps">← كل المابات</a>${m.image?`<img src="${esc(m.image)}" alt="${esc(m.name)}">`:""}
-  <div><span class="tag" style="position:static">${esc(m.type)}</span> ${stBadge(m.status)}<h2 class="sec" style="margin-top:12px">${esc(m.name)}</h2>
-  <p style="line-height:1.9;white-space:pre-line">${esc(m.desc)}</p>${m.events?`<div class="cmeta">📅 ${esc(m.events)}</div>`:""}
+ el.innerHTML=`<div class="det"><a href="#/maps">← كل المابات</a>
+  <div><span class="tag" style="position:static">${esc(m.type)}</span> ${stBadge(m.status)}<h2 class="sec" style="margin-top:12px">${esc(m.name)}</h2></div>
+  ${m.image?`<img src="${esc(m.image)}" alt="${esc(m.name)}">`:""}
+  <div><p style="line-height:1.9;white-space:pre-line">${esc(m.desc)}</p>${m.events?`<div class="cmeta">📅 ${esc(m.events)}</div>`:""}
   <div style="margin-top:16px">${m.link?`<a class="btn cy" href="${esc(m.link)}" target="_blank" rel="noopener">▶ العب الآن</a>`:`<span class="badge">🔗 رابط اللعب قريبًا</span>`}</div>
   ${shareBar(m.name+" — "+(DB.settings.brand||""),url)}</div></div>`;
 }
@@ -760,6 +761,10 @@ function tabSettings(){
    <div class="field"><label>رابط يوتيوب</label><input id="sfYt" dir="ltr" value="${esc(s.links.youtube)}"></div>
   </div>
   <button class="btn" id="sfSave">حفظ الإعدادات</button></div>
+  <div class="aform"><h3>الأسئلة الشائعة</h3>
+   <p class="secsub" style="margin-bottom:12px">تظهر في صفحة «الأسئلة». لو فاضية بتظهر الأسئلة الافتراضية.</p>
+   <div id="faqRows"></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost" id="faqAdd" type="button">+ سؤال جديد</button><button class="btn" id="faqSave" type="button">حفظ الأسئلة</button></div></div>
   <div class="aform"><h3>النسخ الاحتياطي</h3>
    <p class="secsub" style="margin-bottom:12px">نزّل نسخة من كل بيانات الموقع، أو استرجع نسخة سابقة.</p>
    <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -777,6 +782,24 @@ function tabSettings(){
    T("تم الحفظ ✓ (يظهر خلال دقيقة)");renderAll();
   }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData()}
   btn.disabled=false;btn.textContent="حفظ الإعدادات";
+ };
+ let FQ=(s.faq&&s.faq.length?s.faq:FAQ_DEFAULT.map(x=>({q:x[0],a:x[1]}))).map(x=>({q:x.q,a:x.a}));
+ const drawFaq=()=>{
+  $("#faqRows").innerHTML=FQ.map((x,i)=>`<div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px"><label>سؤال ${i+1}</label><input class="fqQ" data-i="${i}" value="${esc(x.q)}"><label style="margin-top:8px">الإجابة</label><textarea class="fqA" data-i="${i}">${esc(x.a)}</textarea><button class="mini danger fqDel" data-i="${i}" type="button" style="margin-top:8px">حذف</button></div>`).join("");
+  $$(".fqQ").forEach(e=>e.oninput=()=>FQ[+e.dataset.i].q=e.value);
+  $$(".fqA").forEach(e=>e.oninput=()=>FQ[+e.dataset.i].a=e.value);
+  $$(".fqDel").forEach(e=>e.onclick=()=>{FQ.splice(+e.dataset.i,1);drawFaq()});
+ };
+ drawFaq();
+ $("#faqAdd").onclick=()=>{FQ.push({q:"",a:""});drawFaq()};
+ $("#faqSave").onclick=async()=>{
+  const btn=$("#faqSave");btn.disabled=true;btn.textContent="جارٍ الحفظ...";
+  try{
+   DB.settings.faq=FQ.map(x=>({q:x.q.trim(),a:x.a.trim()})).filter(x=>x.q&&x.a);
+   await saveData("تحديث الأسئلة الشائعة");
+   T("تم الحفظ ✓ (يظهر خلال دقيقة)");renderAll();
+  }catch(e){T(e.message==="no-token"?"سجّل الخروج وادخل من جديد — الحفظ هيشتغل فورًا":"خطأ في الحفظ: "+e.message);await resyncData()}
+  btn.disabled=false;btn.textContent="حفظ الأسئلة";
  };
  $("#bkExp").onclick=()=>{
   const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"});
