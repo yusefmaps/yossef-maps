@@ -109,6 +109,17 @@ p.secsub{color:var(--tx2);margin-bottom:30px}
 .nitem:hover{border-color:#a855f799;transform:translateX(-4px)}
 .nitem::before{content:"";position:absolute;right:-25px;top:24px;width:12px;height:12px;border-radius:50%;background:var(--p1);box-shadow:0 0 12px var(--p1)}
 .nitem time{display:block;color:var(--cy);font-size:.78rem;font-weight:700;margin-bottom:6px}
+.filt{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.filt input,.filt select{background:var(--bg2,#0f1424);color:inherit;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit}
+.filt input{flex:1;min-width:180px}
+.shr{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.shr a,.shr button{cursor:pointer;background:transparent;color:inherit;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font:inherit;font-size:.82rem;text-decoration:none}
+.shr a:hover,.shr button:hover{border-color:var(--cy)}
+.det{display:grid;gap:22px;max-width:820px;margin:auto}
+.det img{width:100%;border-radius:var(--r);display:block}
+.fq{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;padding:0 18px}
+.fq summary{cursor:pointer;padding:16px 0;font-weight:800}
+.fq p{color:var(--tx2);margin:0 0 16px;line-height:1.8}
 .ncat{display:inline-block;background:#22d3ee22;color:var(--cy);border:1px solid #22d3ee44;border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:800;margin-bottom:8px}
 .nitem h3{font-size:1.08rem;font-weight:800;margin-bottom:6px}
 .nitem p{color:var(--tx2);font-size:.92rem;line-height:1.85;white-space:pre-wrap}
@@ -193,6 +204,7 @@ footer a:hover{color:var(--cy)}
       <a href="#/" data-p="home">الرئيسية</a>
       <a href="#/maps" data-p="maps">المابات</a>
       <a href="#/news" data-p="news">الأخبار</a>
+      <a href="#/faq" data-p="faq">الأسئلة</a>
       <a href="#/about" data-p="about">عن يوسف</a>
       <a href="#/admin" data-p="admin" class="adm">⚙ الأدمن</a>
     </nav>
@@ -242,6 +254,7 @@ footer a:hover{color:var(--cy)}
     <div class="wrap blk">
       <h2 class="sec">كل <em>المابات</em></h2>
       <p class="secsub">عوالم Roblox من تصميم يوسف — اختر عالمك وابدأ اللعب.</p>
+      <div class="filt"><input id="mapQ" type="search" placeholder="🔍 ابحث عن ماب..."><select id="mapT"><option value="">كل الأنواع</option></select><select id="mapS"><option value="">كل الحالات</option><option>متاح الآن</option><option>قريبًا</option><option>تحت التطوير</option></select></div>
       <div class="grid" id="mapsGrid"></div>
     </div>
   </section>
@@ -252,6 +265,18 @@ footer a:hover{color:var(--cy)}
       <h2 class="sec">أخبار <em>المابات</em></h2>
       <p class="secsub">التحديثات، الأحداث، وكل جديد أول بأول.</p>
       <div class="tl" id="newsList"></div>
+    </div>
+  </section>
+
+  <!-- MAP DETAIL -->
+  <section class="page" id="pg-map"><div class="wrap blk" id="mapDetail"></div></section>
+
+  <!-- FAQ -->
+  <section class="page" id="pg-faq">
+    <div class="wrap blk">
+      <h2 class="sec">الأسئلة <em>الشائعة</em></h2>
+      <p class="secsub">إجابات سريعة على أكتر الأسئلة.</p>
+      <div id="faqList"></div>
     </div>
   </section>
 
@@ -337,18 +362,21 @@ function uid(p){return p+Date.now().toString(36)+Math.floor(Math.random()*999)}
 })();
 
 /* ================== ROUTER ================== */
-const PAGES=["home","maps","news","about","admin"];
+const PAGES=["home","maps","news","faq","about","admin","map"];
 function route(){
- let p=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0]||"home";
+ let raw=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0]||"home";
+ let p=raw.split("/")[0],mid=raw.split("/")[1]||"";
  if(!PAGES.includes(p))p="home";
- if(DB&&["maps","news","about"].includes(p)&&((DB.settings.sections||{})[p]===false))p="home";
+ if(p==="map"){renderMapDetail(decodeURIComponent(mid));}
+ if(DB&&["maps","news","faq","about"].includes(p)&&((DB.settings.sections||{})[p]===false))p="home";
  PAGES.forEach(n=>$("#pg-"+n).classList.toggle("active",n===p));
- $$("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===p));
+ $$("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===(p==="map"?"maps":p)));
  scrollTo({top:0,behavior:"instant"});
  if(p==="admin")renderAdmin();
  revealScan();
 }
 addEventListener("hashchange",route);
+["mapQ","mapT","mapS"].forEach(i=>{const e=document.getElementById(i);if(e){e.addEventListener("input",()=>DB&&renderMaps());e.addEventListener("change",()=>DB&&renderMaps())}});
 
 /* ================== DATA ================== */
 async function loadData(){
@@ -376,7 +404,7 @@ function mapCard(m,feat){
   <div class="mapimg">${m.image?`<img src="${esc(m.image)}" alt="${esc(m.name)}" loading="lazy">`:""}
    <span class="tag">${esc(m.type)}</span>${stBadge(m.status)}</div>
   <div class="cbody">
-   <h3>${esc(m.name)}</h3>
+   <h3><a href="#/map/${esc(m.id)}" style="color:inherit;text-decoration:none">${esc(m.name)}</a></h3>
    <p>${esc(m.desc)}</p>
    ${m.events?`<div class="cmeta">📅 ${esc(m.events)}</div>`:""}
    ${m.link?`<a class="btn cy" href="${esc(m.link)}" target="_blank" rel="noopener">▶ العب الآن</a>`:`<span class="badge">🔗 رابط اللعب قريبًا</span>`}
@@ -394,14 +422,40 @@ function renderHome(){
 }
 function renderMaps(){
  const vis=DB.maps.filter(m=>!m.draft);
- $("#mapsGrid").innerHTML=vis.length?vis.map(m=>mapCard(m,false)).join(""):`<div class="empty" style="grid-column:1/-1"><b>لا توجد مابات بعد</b>أول ماب قريب — خلك قريب.</div>`;
- bindSpot();
+ const ts=$("#mapT");if(ts&&ts.options.length<2||ts&&ts.dataset.n!==String(vis.length)){const cur=ts.value;ts.innerHTML='<option value="">كل الأنواع</option>'+[...new Set(vis.map(m=>m.type).filter(Boolean))].map(t=>`<option ${t===cur?"selected":""}>${esc(t)}</option>`).join("");ts.dataset.n=vis.length}
+ const q=($("#mapQ").value||"").trim().toLowerCase(),t=$("#mapT").value,st=$("#mapS").value;
+ const list=vis.filter(m=>(!t||m.type===t)&&(!st||m.status===st)&&(!q||((m.name||"")+" "+(m.desc||"")+" "+(m.type||"")).toLowerCase().includes(q)));
+ $("#mapsGrid").innerHTML=list.length?list.map(m=>mapCard(m,false)).join(""):`<div class="empty" style="grid-column:1/-1"><b>${vis.length?"ما لقينا نتائج":"لا توجد مابات بعد"}</b>${vis.length?"جرّب كلمة تانية أو امسح الفلتر.":"أول ماب قريب — خلك قريب."}</div>`;
+ bindSpot();revealScan();
+}
+function shareBar(title,url){
+ const u=encodeURIComponent(url),t=encodeURIComponent(title);
+ return `<div class="shr"><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener">واتساب</a><a href="https://t.me/share/url?url=${u}&text=${t}" target="_blank" rel="noopener">تيليجرام</a><a href="https://twitter.com/intent/tweet?text=${t}&url=${u}" target="_blank" rel="noopener">X</a><button type="button" data-copy="${esc(url)}">🔗 نسخ الرابط</button></div>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-copy]");if(!b)return;const v=b.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>T("تم نسخ الرابط ✅")).catch(()=>{const i=document.createElement("input");i.value=v;document.body.appendChild(i);i.select();try{document.execCommand("copy");T("تم نسخ الرابط ✅")}catch(x){T("انسخ الرابط يدويًا")}i.remove()})});
+function renderMapDetail(id){
+ const el=$("#mapDetail");if(!el)return;
+ if(!DB){el.innerHTML="";return}
+ const m=DB.maps.find(x=>x.id===id&&!x.draft);
+ if(!m){el.innerHTML=`<div class="empty"><b>الماب مش موجود</b><a class="btn" href="#/maps">← كل المابات</a></div>`;return}
+ const url=location.origin+location.pathname+"#/map/"+encodeURIComponent(m.id);
+ document.title=m.name+" — "+(DB.settings.brand||"");
+ el.innerHTML=`<div class="det"><a href="#/maps">← كل المابات</a>${m.image?`<img src="${esc(m.image)}" alt="${esc(m.name)}">`:""}
+  <div><span class="tag" style="position:static">${esc(m.type)}</span> ${stBadge(m.status)}<h2 class="sec" style="margin-top:12px">${esc(m.name)}</h2>
+  <p style="line-height:1.9;white-space:pre-line">${esc(m.desc)}</p>${m.events?`<div class="cmeta">📅 ${esc(m.events)}</div>`:""}
+  <div style="margin-top:16px">${m.link?`<a class="btn cy" href="${esc(m.link)}" target="_blank" rel="noopener">▶ العب الآن</a>`:`<span class="badge">🔗 رابط اللعب قريبًا</span>`}</div>
+  ${shareBar(m.name+" — "+(DB.settings.brand||""),url)}</div></div>`;
+}
+const FAQ_DEFAULT=[["إزاي ألعب المابات؟","اضغط «العب الآن» في أي ماب وهيفتحلك Roblox مباشرة. لازم يكون عندك حساب Roblox."],["إمتى الأحداث؟","الأحداث أسبوعية، والموعد مكتوب في الرئيسية مع العد التنازلي بتوقيت السعودية."],["المابات مجانية؟","أغلب المابات مجانية، والتفاصيل في صفحة كل ماب."],["إزاي أتابع جديد يوسف؟","من صفحة الأخبار وروابط السوشيال في «عن يوسف» وأسفل الموقع."]];
+function renderFaq(){
+ const f=(DB.settings.faq&&DB.settings.faq.length?DB.settings.faq.map(x=>[x.q,x.a]):FAQ_DEFAULT);
+ $("#faqList").innerHTML=f.map(x=>`<details class="fq"><summary>${esc(x[0])}</summary><p>${esc(x[1])}</p></details>`).join("");
 }
 function renderNews(){
  const list=DB.news.filter(n=>!n.draft).sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||((b.ts||0)-(a.ts||0)));
  $("#newsList").innerHTML=list.length?list.map(n=>{
   let d="";try{d=new Date(n.date||n.ts).toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}catch(e){d=esc(n.date||"")}
-  return `<div class="nitem rv"><time>${d}${n.pinned?" 📌":""}</time><h3>${esc(n.title)}</h3>${n.cat?`<span class="ncat">${esc(n.cat)}</span>`:""}<p>${esc(n.text)}</p></div>`}).join("")
+  return `<div class="nitem rv"><time>${d}${n.pinned?" 📌":""}</time><h3>${esc(n.title)}</h3>${n.cat?`<span class="ncat">${esc(n.cat)}</span>`:""}<p>${esc(n.text)}</p>${shareBar(n.title,location.origin+location.pathname+"#/news")}</div>`}).join("")
   :`<div class="empty"><b>لا أخبار بعد</b>أول خبر قريب.</div>`;
 }
 function linkBtn(href,label,ic){return href?`<a class="soc" href="${esc(href)}" target="_blank" rel="noopener">${ic} ${label}</a>`:""}
@@ -412,8 +466,8 @@ function renderAbout(){
  $("#aboutLinks").innerHTML=h||`<span class="badge">الروابط قريبًا</span>`;
  $("#footLinks").innerHTML=h||"";
 }
-function renderNav(){const sc=(DB&&DB.settings&&DB.settings.sections)||{};$$("#nav a").forEach(a=>{const k=a.dataset.p;if(["maps","news","about"].includes(k))a.style.display=sc[k]===false?"none":""})}
-function renderAll(){renderNav();renderHome();renderMaps();renderNews();renderAbout();revealScan()}
+function renderNav(){const sc=(DB&&DB.settings&&DB.settings.sections)||{};$$("#nav a").forEach(a=>{const k=a.dataset.p;if(["maps","news","faq","about"].includes(k))a.style.display=sc[k]===false?"none":""})}
+function renderAll(){renderNav();renderHome();renderMaps();renderNews();renderFaq();renderAbout();revealScan();if(/^#\/map\//.test(location.hash))route()}
 
 /* ================== COUNTDOWN (السبت 9م بتوقيت السعودية) ================== */
 function nextEvent(){
