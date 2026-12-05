@@ -367,7 +367,7 @@ function route(){
  let raw=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0]||"home";
  let p=raw.split("/")[0],mid=raw.split("/")[1]||"";
  if(!PAGES.includes(p))p="home";
- if(p==="map"){renderMapDetail(decodeURIComponent(mid));}
+ if(p==="map"){renderMapDetail(decodeURIComponent(mid));}else{document.title="مابات يوسف | YOSSEF MAPS";}
  if(DB&&["maps","news","faq","about"].includes(p)&&((DB.settings.sections||{})[p]===false))p="home";
  PAGES.forEach(n=>$("#pg-"+n).classList.toggle("active",n===p));
  $$("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===(p==="map"?"maps":p)));
